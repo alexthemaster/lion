@@ -27,7 +27,7 @@ node scripts/generate-samples.js                                 # regenerate sy
 
 ## Architecture & invariants
 
-- `server.js` is routing/static-file serving only; all business logic lives in `FinanceService` (`src/service.js`), shared by HTTP and the CLI. Add API handlers in `handleApi` (server.js) and logic as service methods. `createServer(service)` allows in-memory injection for tests; `startServer()` reads `PORT`, `HOST` (default `127.0.0.1`) and `LEDGER_DB`.
+- `server.js` is routing/static-file serving only; all business logic lives in `FinanceService` (`src/service.js`), shared by HTTP and the CLI. Add API handlers in `handleApi` (server.js) and logic as service methods. `createServer(service)` allows in-memory injection for tests; `startServer()` reads `PORT`, `HOST` (default `127.0.0.1`), `LEDGER_DB`, and `LOG_REQUESTS` (default `1`, set `0` to disable per-request `method path status duration` logging).
 - `src/db.js` runs `CREATE TABLE IF NOT EXISTS` and seeds defaults only when `categories` is empty. There is **no migration logic**: schema or seed-rule edits do not update an existing DB. Rebuild local DBs (or add a migration) when changing either; `data/finance.db` retains old seed rules otherwise.
 - Amounts are signed integer cents: negative = expense, positive = income. Never use floats.
 - `excluded = 1` marks internal transfers (bank description matching `TRANSFER INTRE CONTURILE PROPRII`). Excluded rows are hidden from list results unless `includeExcluded` is truthy, ignored by dashboard/category stats, and left uncategorized by auto-categorization.

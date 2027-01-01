@@ -793,16 +793,21 @@ class FinanceService {
           dateFrom,
           dateTo,
         });
+        console.log(`[import] ${filename} (${parsed.source}) parsed=${prepared.length} inserted=${inserted} skipped=${skipped}`);
       } catch (err) {
         results.push({
           filename,
           ok: false,
           error: err && err.message ? err.message : 'Could not read this file.',
         });
+        console.error(`[import] ${filename} FAILED: ${err && err.message ? err.message : 'Could not read this file.'}`);
       }
     }
 
     const auto = this.autoCategorize();
+    if (auto && auto.updated > 0) {
+      console.log(`[auto-categorize] updated ${auto.updated} transactions`);
+    }
     return { results, auto };
   }
 
@@ -835,6 +840,7 @@ class FinanceService {
       db.exec('ROLLBACK');
       throw err;
     }
+    console.log(`[import undo] ${existing.filename} deleted ${deletedTransactions} transactions`);
     return { deletedTransactions, filename: existing.filename };
   }
 }

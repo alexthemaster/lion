@@ -12,6 +12,9 @@ const DEFAULT_DB = path.join(__dirname, 'data', 'finance.db');
 const MAX_BODY_BYTES = 36 * 1024 * 1024; // base64 uploads of up to ~25 MB
 const SPA_ROUTES = new Set(['/dashboard', '/transactions', '/categories', '/import']);
 
+// Request logging: enable with LOG_REQUESTS=1 (default), disable with LOG_REQUESTS=0
+const LOG_REQUESTS = process.env.LOG_REQUESTS !== '0';
+
 const MIME_TYPES = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -195,6 +198,7 @@ async function handleApi(service, req, res, url) {
 
 function createServer(service) {
   return http.createServer(async (req, res) => {
+    const start = Date.now();
     try {
       const url = new URL(req.url || '/', 'http://localhost');
       if (url.pathname.startsWith('/api/')) {
@@ -208,6 +212,14 @@ function createServer(service) {
       } else {
         console.error('[server error]', err);
         sendJson(res, 500, { error: 'Something went wrong on the server. Check the terminal for details.' });
+      }
+    } finally {
+      if (LOG_REQUESTS) {
+        const ms = Date.now() - start;
+        const status = res.statusCode;
+        const method = req.method;
+        const path = new URL(req.url || '/', 'http://localhost').pathname;
+        console.log(`${method} ${path} ${status} ${ms}ms`);
       }
     }
   });

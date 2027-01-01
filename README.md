@@ -65,8 +65,6 @@ services:
     restart: unless-stopped
     # ports:                # uncomment only for direct host access (not needed behind a proxy)
     #   - "127.0.0.1:3000:3000"
-    environment:
-      LEDGER_DB: /data/finance.db
     volumes:
       - lion-data:/data # named volume (recommended)
       # - ./data:/data     # or host bind mount (chown -R 1000:1000 ./data first)
@@ -96,11 +94,12 @@ lion.example.ts.net {
 
 **Environment variables:**
 
-| Variable    | Default            | Purpose                       |
-| ----------- | ------------------ | ----------------------------- |
-| `PORT`      | `3000`             | Internal HTTP port            |
-| `HOST`      | `0.0.0.0`          | Bind address inside container |
-| `LEDGER_DB` | `/data/finance.db` | SQLite database path          |
+| Variable       | Default             | Purpose                       |
+| -------------- | ------------------- | ----------------------------- |
+| `PORT`         | `3000`              | Internal HTTP port            |
+| `HOST`         | `0.0.0.0`           | Bind address inside container |
+| `LEDGER_DB`    | `/data/finance.db`  | SQLite database path          |
+| `LOG_REQUESTS` | `1` (on)            | Set to `0` to disable request logging (`method path status duration`) |
 
 No `npm install` step is needed: Lion has zero dependencies. The image contains only Node.js and the app files. Container logs are on stdout; use `docker compose logs -f lion` to follow startup, import and error messages.
 
