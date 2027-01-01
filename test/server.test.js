@@ -137,6 +137,11 @@ test('HTTP API serves the SPA and supports the full import-to-dashboard flow', a
     assert.equal(dash.data.summary.incomeCents, 621050);
     assert.equal(dash.data.categories.length, 7);
 
+    const dashAll = await json(base, 'GET', '/api/dashboard?year=all');
+    assert.equal(dashAll.data.period.allTime, true);
+    assert.equal(dashAll.data.summary.count, 100);
+    assert.equal(dashAll.data.summary.incomeCents, 1183850);
+
     // Transactions + filters
     const list = await json(base, 'GET', '/api/transactions?year=2026&month=11&limit=5');
     assert.equal(list.data.total, 53);

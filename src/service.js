@@ -28,6 +28,9 @@ function yearRange(year) {
   return { from: `${year}-01-01`, to: `${year + 1}-01-01` };
 }
 
+// Sentinel range covering every ISO date, used when `year=all`.
+const ALL_TIME_RANGE = { from: '0000-01-01', to: '9999-12-31' };
+
 function normalizeFingerprintPart(value) {
   return String(value == null ? '' : value).replace(/\s+/g, ' ').trim().toUpperCase();
 }
@@ -174,6 +177,7 @@ class FinanceService {
   dashboard(query = {}) {
     const db = this.db;
     const source = SOURCES[query.source] ? query.source : null;
+    const allTime = String(query.year || '').toLowerCase() === 'all';
     const yearRows = db
       .prepare(
         "SELECT DISTINCT CAST(substr(date, 1, 4) AS INTEGER) AS year FROM transactions WHERE excluded = 0 ORDER BY year DESC"
@@ -187,24 +191,29 @@ class FinanceService {
         .map((r) => r.year);
     }
 
-    let year = Number.parseInt(query.year, 10);
-    if (!Number.isInteger(year) || !availableYears.includes(year)) {
-      year = availableYears.length > 0 ? availableYears[0] : new Date().getFullYear();
+    let year = null;
+    if (!allTime) {
+      year = Number.parseInt(query.year, 10);
+      if (!Number.isInteger(year) || !availableYears.includes(year)) {
+        year = availableYears.length > 0 ? availableYears[0] : new Date().getFullYear();
+      }
     }
     let month = Number.parseInt(query.month, 10);
-    if (!Number.isInteger(month) || month < 1 || month > 12) month = null;
+    if (allTime || !Number.isInteger(month) || month < 1 || month > 12) month = null;
 
-    const range = month ? monthRange(year, month) : yearRange(year);
-    let prevYear;
-    let prevMonth;
-    if (month) {
-      prevYear = month === 1 ? year - 1 : year;
-      prevMonth = month === 1 ? 12 : month - 1;
-    } else {
-      prevYear = year - 1;
-      prevMonth = null;
+    const range = allTime ? ALL_TIME_RANGE : month ? monthRange(year, month) : yearRange(year);
+    let prevYear = null;
+    let prevMonth = null;
+    if (!allTime) {
+      if (month) {
+        prevYear = month === 1 ? year - 1 : year;
+        prevMonth = month === 1 ? 12 : month - 1;
+      } else {
+        prevYear = year - 1;
+        prevMonth = null;
+      }
     }
-    const prevRange = prevMonth ? monthRange(prevYear, prevMonth) : yearRange(prevYear);
+    const prevRange = allTime ? null : prevMonth ? monthRange(prevYear, prevMonth) : yearRange(prevYear);
 
     const srcWhere = source ? ' AND source = ?' : '';
     const srcParams = source ? [source] : [];
@@ -222,7 +231,7 @@ class FinanceService {
         .get(r.from, r.to, ...srcParams);
 
     const cur = summaryFor(range);
-    const prev = summaryFor(prevRange);
+    const prev = allTime ? { incomeCents: 0, expensesCents: 0, count: 0 } : summaryFor(prevRange);
     const curNet = cur.incomeCents - cur.expensesCents;
     const prevNet = prev.incomeCents - prev.expensesCents;
     const excludedCount = db
@@ -249,8 +258,8 @@ class FinanceService {
       },
     };
 
-    // Monthly cash flow for the whole selected year
-    const yr = yearRange(year);
+    // Monthly cash flow for the whole selected year (or aggregated by calendar month for all time)
+    const yr = allTime ? ALL_TIME_RANGE : yearRange(year);
     const monthRows = db
       .prepare(
         `SELECT CAST(substr(date, 6, 2) AS INTEGER) AS month,
@@ -343,6 +352,7 @@ class FinanceService {
       period: {
         year,
         month,
+        allTime,
         source,
         from: range.from,
         to: range.to,

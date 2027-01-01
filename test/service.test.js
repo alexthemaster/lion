@@ -410,6 +410,39 @@ test('dashboard computes totals, breakdowns and trends', () => {
   db.close();
 });
 
+test('all-time dashboard aggregates across years', () => {
+  const { db, service } = freshService();
+  service.importFiles([BANK, PDF]);
+
+  const dash = service.dashboard({ year: 'all' });
+  assert.equal(dash.period.allTime, true);
+  assert.equal(dash.period.year, null);
+  assert.equal(dash.period.month, null);
+  assert.equal(dash.summary.incomeCents, 1183850);
+  assert.equal(dash.summary.expensesCents, 451682);
+  assert.equal(dash.summary.netCents, 732168);
+  assert.equal(dash.summary.count, 100);
+  assert.equal(dash.summary.savingsRate, 61.8);
+  assert.deepEqual(dash.availableYears, [2026, 2025]);
+  assert.equal(dash.categories.reduce((s, c) => s + c.amountCents, 0), 451682);
+  assert.equal(dash.monthly.length, 12);
+  assert.equal(dash.monthly[10].incomeCents, 1183850); // both Nov 2025 and Nov 2026 aggregated
+  assert.equal(dash.monthly[10].expensesCents, 451682);
+  assert.equal(dash.yearly.length, 2);
+  assert.equal(dash.largest.length, 6);
+  assert.ok(dash.merchants.length > 0);
+
+  // Month is ignored in all-time mode.
+  const ignoredMonth = service.dashboard({ year: 'all', month: 11 });
+  assert.equal(ignoredMonth.period.month, null);
+  assert.equal(ignoredMonth.summary.count, 100);
+
+  // The transactions list also treats year=all as all-time.
+  const allTx = service.listTransactions({ year: 'all', limit: 200 });
+  assert.equal(allTx.total, 100);
+  db.close();
+});
+
 test('transactions listing supports filters, search and pagination', () => {
   const { db, service } = freshService();
   service.importFiles([BANK, PDF]);

@@ -14,7 +14,7 @@ Four reasons, none of them profound:
 
 1. **It guards your data.** The SQLite file lives on your server. No cloud, no third-party API, no telemetry. The lion sits on the database and growls at anyone who tries to touch it without permission.
 
-2. **It eats spreadsheets.** I used to track expenses in an ugly spreadsheet. Tedious manual work. Now the lion hunts my `.xlsx` and `.pdf` files, digests them, and gives me pretty(er) charts.
+2. **It eats spreadsheets.** I used to track expenses in an ugly spreadsheet. Tedious manual work. Now the lion hunts my `.xlsx` and `.pdf` files, digests them, and gives me pretty(er) charts — with the same month, year and all-time views my spreadsheet had, minus the manual formulas.
 
 3. **Short, memorable.** It beats "personal-finance-dashboard-v2-final-real-this-time."
 
@@ -176,8 +176,8 @@ Files are detected by extension and magic bytes. Unsupported or malformed files 
 
 ## Dashboard
 
-- Shared period controls on Dashboard and Transactions: **year**, **month** (or _All months_), and **source** (_All_, _Bank_, _Meal tickets_).
-- Summary cards: income, expenses, net cash flow, savings rate, each with comparison to the previous month (or previous year when viewing all months).
+- Shared period controls on Dashboard and Transactions: **year** (including _All time_), **month** (or _All months_), and **source** (_All_, _Bank_, _Meal tickets_). Choosing _All time_ aggregates every year in the ledger; the monthly chart then sums each calendar month across years and month selection is disabled.
+- Summary cards: income, expenses, net cash flow, savings rate, each with comparison to the previous month (or previous year when viewing all months; the all-time view shows totals across all years).
 - **Cash flow** chart: SVG grouped bars for income vs expenses for all 12 months; hover a month for a tooltip; click a bar to focus the dashboard on that month (click again or the × chip to clear).
 - **Spending by category**: SVG donut with amounts, counts and percentages; click a slice or legend row to open the filtered transaction list.
 - **Top merchants**: ranked by spending, with share of total spending; click to see that merchant's transactions.
@@ -234,7 +234,7 @@ Files are detected by extension and magic bytes. Unsupported or malformed files 
 npm test
 ```
 
-Runs Node's built-in test runner (22 tests) covering the XLSX/PDF parsers against the sample files, categorization rules and normalization, the service layer (import, dedupe, undo, manual overrides, category lifecycle, dashboard aggregations), and an end-to-end HTTP/API flow including SPA route fallback and static asset serving.
+Runs Node's built-in test runner (23 tests) covering the XLSX/PDF parsers against the sample files, categorization rules and normalization, the service layer (import, dedupe, undo, manual overrides, category lifecycle, dashboard aggregations including all-time), and an end-to-end HTTP/API flow including SPA route fallback and static asset serving.
 
 ---
 
@@ -242,22 +242,22 @@ Runs Node's built-in test runner (22 tests) covering the XLSX/PDF parsers agains
 
 All endpoints accept and return JSON. Errors use `{ "error": "message" }` with an appropriate 4xx/5xx status.
 
-| Method & path                                                                                                        | Purpose                                                                                                                                                                                               |
-| -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET /api/meta`                                                                                                      | Categories (with keywords), years, sources and totals for the sidebar                                                                                                                                 |
-| `GET /api/dashboard?year=&month=&source=`                                                                            | Summary, comparison, 12 monthly buckets, category breakdown, top merchants, yearly overview, largest expenses                                                                                         |
-| `GET /api/transactions?year=&month=&source=&category=&merchant=&search=&type=&includeExcluded=&sort=&limit=&offset=` | Filtered, paginated transaction list (`category` = id, `uncategorized`, or omit; `type` = `expense`/`income`; `sort` = `date_desc` (default), `date_asc`, `amount_desc`, `amount_asc`; `limit` ≤ 200) |
-| `PATCH /api/transactions/:id`                                                                                        | `{ categoryId?: number \| null, excluded?: boolean }` — manual category override or exclusion toggle                                                                                                  |
-| `POST /api/transactions/auto-categorize`                                                                             | Re-run keyword rules over all non-manual, non-excluded transactions                                                                                                                                   |
-| `GET /api/categories`                                                                                                | Categories with stats and keywords                                                                                                                                                                    |
-| `POST /api/categories`                                                                                               | `{ name, color?, emoji?, keywords? }` — create category and run auto-categorization                                                                                                                   |
-| `PUT /api/categories/:id`                                                                                            | Update name/color/emoji/keywords and re-run auto-categorization                                                                                                                                       |
-| `DELETE /api/categories/:id`                                                                                         | Delete category; affected transactions lose it and rules re-run                                                                                                                                       |
-| `POST /api/import`                                                                                                   | `{ files: [{ name, data: "<base64>" }] }` — import one or more files                                                                                                                                  |
-| `GET /api/imports`                                                                                                   | Import history with remaining transaction counts                                                                                                                                                      |
-| `DELETE /api/imports/:id`                                                                                            | Undo an import (removes its transactions and history entry)                                                                                                                                           |
+| Method & path                                                                                                        | Purpose                                                                                                                                                                                                                                   |
+| -------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /api/meta`                                                                                                      | Categories (with keywords), years, sources and totals for the sidebar                                                                                                                                                                     |
+| `GET /api/dashboard?year=&month=&source=`                                                                            | Summary, comparison, 12 monthly buckets, category breakdown, top merchants, yearly overview, largest expenses (`year=all` aggregates every year; month is ignored)                                                                        |
+| `GET /api/transactions?year=&month=&source=&category=&merchant=&search=&type=&includeExcluded=&sort=&limit=&offset=` | Filtered, paginated transaction list (`year=all` or omitted = every year; `category` = id, `uncategorized`, or omit; `type` = `expense`/`income`; `sort` = `date_desc` (default), `date_asc`, `amount_desc`, `amount_asc`; `limit` ≤ 200) |
+| `PATCH /api/transactions/:id`                                                                                        | `{ categoryId?: number \| null, excluded?: boolean }` — manual category override or exclusion toggle                                                                                                                                      |
+| `POST /api/transactions/auto-categorize`                                                                             | Re-run keyword rules over all non-manual, non-excluded transactions                                                                                                                                                                       |
+| `GET /api/categories`                                                                                                | Categories with stats and keywords                                                                                                                                                                                                        |
+| `POST /api/categories`                                                                                               | `{ name, color?, emoji?, keywords? }` — create category and run auto-categorization                                                                                                                                                       |
+| `PUT /api/categories/:id`                                                                                            | Update name/color/emoji/keywords and re-run auto-categorization                                                                                                                                                                           |
+| `DELETE /api/categories/:id`                                                                                         | Delete category; affected transactions lose it and rules re-run                                                                                                                                                                           |
+| `POST /api/import`                                                                                                   | `{ files: [{ name, data: "<base64>" }] }` — import one or more files                                                                                                                                                                      |
+| `GET /api/imports`                                                                                                   | Import history with remaining transaction counts                                                                                                                                                                                          |
+| `DELETE /api/imports/:id`                                                                                            | Undo an import (removes its transactions and history entry)                                                                                                                                                                               |
 
-Query parameters left out fall back to the latest year, all months and all sources. Unknown `source` values are ignored; unknown `year`/`month` fall back to the latest available selection.
+On `/api/dashboard`, query parameters left out fall back to the latest year, all months and all sources. Unknown `source` values are ignored; unknown `year`/`month` fall back to the latest available selection. Pass `year=all` (on either endpoint) to aggregate every year; in all-time mode the dashboard ignores `month` and sums each calendar month across years for the chart.
 
 ---
 

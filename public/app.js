@@ -23,7 +23,7 @@
   const state = {
     meta: null,
     categories: [],
-    year: null, // number | null (no data)
+    year: null, // number | 'all' | null (no data)
     month: null, // 1..12 | null = all months
     source: null, // 'bank' | 'pluxee' | null = all sources
     route: 'dashboard',
@@ -131,7 +131,7 @@
   }
 
   function periodLabel(period) {
-    if (!period || !period.year) return 'All time';
+    if (!period || period.allTime || period.year === 'all' || !period.year) return 'All time';
     return period.month ? `${MONTHS[period.month - 1]} ${period.year}` : `All of ${period.year}`;
   }
 
@@ -263,7 +263,9 @@
     state.meta = meta;
     state.categories = meta.categories;
     const years = meta.years.map((y) => y.year);
-    if (state.year == null || !years.includes(state.year)) {
+    if (state.year === 'all' && years.length > 0) {
+      // Keep the all-time selection while the ledger still has data.
+    } else if (state.year == null || !years.includes(state.year)) {
       state.year = years.length ? years[0] : null;
     }
     if (state.source) {
@@ -355,12 +357,15 @@
   function periodControls() {
     const meta = state.meta;
     const years = meta.years.map((y) => y.year);
+    const allTimeSelected = state.year === 'all';
     const yearOptions = years.length
-      ? years.map((y) => `<option value="${y}"${y === state.year ? ' selected' : ''}>${y}</option>`).join('')
+      ? `<option value="all"${allTimeSelected ? ' selected' : ''}>All time</option>` +
+        years.map((y) => `<option value="${y}"${y === state.year ? ' selected' : ''}>${y}</option>`).join('')
       : '<option value="">No data</option>';
     const monthOptions =
       `<option value=""${state.month == null ? ' selected' : ''}>All months</option>` +
       MONTHS.map((m, i) => `<option value="${i + 1}"${state.month === i + 1 ? ' selected' : ''}>${m}</option>`).join('');
+    const monthDisabled = !years.length || allTimeSelected;
     const segments =
       `<button type="button" class="seg-btn${state.source == null ? ' active' : ''}" data-source="" aria-pressed="${state.source == null}">All</button>` +
       meta.sources
@@ -373,7 +378,7 @@
     return (
       `<div class="period" role="group" aria-label="Filters">` +
       `<select class="select" data-period="year" aria-label="Year"${years.length ? '' : ' disabled'}>${yearOptions}</select>` +
-      `<select class="select" data-period="month" aria-label="Month"${years.length ? '' : ' disabled'}>${monthOptions}</select>` +
+      `<select class="select" data-period="month" aria-label="Month"${monthDisabled ? ' disabled' : ''}>${monthOptions}</select>` +
       `<div class="segmented" role="group" aria-label="Source">${segments}</div>` +
       `</div>`
     );
@@ -437,14 +442,15 @@
 
   function summaryCardsHtml(summary, period) {
     const prev = summary.previous;
+    const allTime = !!(period.allTime || period.year === 'all' || !period.year);
     const prevLabel = period.prevMonth ? `${MONTHS[period.prevMonth - 1]} ${period.prevYear}` : String(period.prevYear);
     const hasPrev = prev.count > 0;
 
-    const incomeFoot = deltaBadge(summary.deltas.incomePct, prevLabel, false);
-    const expenseFoot = deltaBadge(summary.deltas.expensesPct, prevLabel, true);
+    const incomeFoot = allTime ? '<span>Across all years</span>' : deltaBadge(summary.deltas.incomePct, prevLabel, false);
+    const expenseFoot = allTime ? '<span>Across all years</span>' : deltaBadge(summary.deltas.expensesPct, prevLabel, true);
 
     let netFoot;
-    if (!hasPrev) {
+    if (allTime || !hasPrev) {
       netFoot = '<span>Income minus expenses</span>';
     } else {
       const d = summary.deltas.netCents;
@@ -495,13 +501,14 @@
     const bottom = 30;
     const innerW = W - left - right;
     const innerH = H - top - bottom;
+    const allTime = year === 'all' || year == null;
     const maxVal = monthly.reduce((m, row) => Math.max(m, row.incomeCents, row.expensesCents), 0);
 
     if (maxVal <= 0) {
       return (
         `<div class="empty" style="padding:34px 12px 26px">` +
         `<span class="empty-icon">${icon('i-calendar')}</span>` +
-        `<h3>No activity in ${esc(String(year))}</h3>` +
+        `<h3>${allTime ? 'No activity yet' : `No activity in ${esc(String(year))}`}</h3>` +
         `<p>${selectedMonth ? 'Try another month, year or source filter.' : 'There are no transactions for this selection yet.'}</p></div>`
       );
     }
@@ -542,18 +549,19 @@
         bars += `<rect class="${dim ? 'bar-expense dim' : 'bar-expense'}" x="${(cx + gap / 2).toFixed(1)}" y="${(top + innerH - h).toFixed(1)}" width="${barW.toFixed(1)}" height="${h.toFixed(1)}" rx="3"/>`;
       }
       labels += `<text class="month-label${active ? ' active' : ''}" x="${cx.toFixed(1)}" y="${H - 8}" text-anchor="middle">${MONTHS_SHORT[idx]}</text>`;
-      const title = `${MONTHS[idx]} ${year}`;
+      const title = allTime ? `${MONTHS[idx]} · all time` : `${MONTHS[idx]} ${year}`;
+      const actionAttrs = allTime ? '' : ` data-action="select-month" data-month="${row.month}" role="button" tabindex="0"`;
       hits +=
-        `<rect class="month-hit" x="${gx.toFixed(1)}" y="${top - 6}" width="${groupW.toFixed(1)}" height="${innerH + 22}" rx="8"` +
-        ` data-action="select-month" data-month="${row.month}" role="button" tabindex="0"` +
+        `<rect class="month-hit" x="${gx.toFixed(1)}" y="${top - 6}" width="${groupW.toFixed(1)}" height="${innerH + 22}" rx="8"${actionAttrs}` +
         ` data-tt-kind="month" data-tt-title="${esc(title)}"` +
         ` data-tt-income="${esc(fmtMoney(row.incomeCents))}" data-tt-expense="${esc(fmtMoney(row.expensesCents))}"` +
         ` data-tt-net="${esc(fmtSignedMoney(row.incomeCents - row.expensesCents))}"` +
         ` aria-label="${esc(title)}: income ${esc(fmtMoney(row.incomeCents))}, expenses ${esc(fmtMoney(row.expensesCents))}"></rect>`;
     }
 
+    const chartLabel = allTime ? 'all time' : String(year);
     return (
-      `<div class="chart-wrap"><svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Monthly income and expenses for ${esc(String(year))}">` +
+      `<div class="chart-wrap"><svg class="chart-svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="Monthly income and expenses for ${esc(chartLabel)}">` +
       `${bands}${grid}${bars}${labels}${hits}</svg></div>`
     );
   }
@@ -680,6 +688,8 @@
 
   function dashboardHtml(dash) {
     const p = dash.period;
+    const allTime = !!p.allTime || p.year == null;
+    const periodName = allTime ? 'All time' : String(p.year);
     const scope = `${periodLabel(p)} · ${p.source ? SOURCE_SEG[p.source] || SOURCE_BADGE[p.source] : 'All sources'}`;
     const yearIncome = dash.monthly.reduce((s, m) => s + m.incomeCents, 0);
     const yearExpenses = dash.monthly.reduce((s, m) => s + m.expensesCents, 0);
@@ -687,16 +697,18 @@
       `<div class="chart-foot">` +
       (p.month
         ? `<span class="chip">${icon('i-calendar')}${esc(MONTHS[p.month - 1])} ${p.year}<button type="button" data-action="clear-month" aria-label="Show all months" title="Show all months">${icon('i-x')}</button></span>`
-        : `<span>Click a bar to focus the dashboard on that month.</span>`) +
-      `<span>${p.year} so far: ${fmtMoney(yearIncome)} in · ${fmtMoney(yearExpenses)} out</span>` +
+        : allTime
+          ? `<span>Income vs expenses aggregated across all years.</span>`
+          : `<span>Click a bar to focus the dashboard on that month.</span>`) +
+      `<span>${allTime ? 'All time' : `${p.year} so far`}: ${fmtMoney(yearIncome)} in · ${fmtMoney(yearExpenses)} out</span>` +
       `</div>`;
 
     const cards = [
       `<div class="dash-row">` +
         `<section class="card chart-card">` +
-          `<div class="card-head"><div><h2>Cash flow</h2><p class="card-sub">Income vs expenses per month · ${p.year}</p></div>` +
+          `<div class="card-head"><div><h2>Cash flow</h2><p class="card-sub">Income vs expenses per month · ${periodName}</p></div>` +
           `<div class="legend-inline"><span><i class="legend-swatch"></i>Income</span><span><i class="legend-swatch expense"></i>Expenses</span></div></div>` +
-          `<div class="card-body">${monthlyChartHtml(dash.monthly, p.month, p.year)}${chartFoot}</div>` +
+          `<div class="card-body">${monthlyChartHtml(dash.monthly, p.month, allTime ? 'all' : p.year)}${chartFoot}</div>` +
         `</section>` +
         `<section class="card">` +
           `<div class="card-head"><div><h2>Spending by category</h2><p class="card-sub">Where your money went · ${esc(periodLabel(p))}</p></div>` +
@@ -752,7 +764,7 @@
       return;
     }
     if (seq !== routeSeq || state.route !== 'dashboard') return;
-    state.year = dash.period.year || null;
+    state.year = dash.period.allTime ? 'all' : dash.period.year || null;
     state.month = dash.period.month == null ? null : dash.period.month;
     state.source = dash.period.source || null;
     view.innerHTML = dashboardHtml(dash);
@@ -1836,9 +1848,11 @@
     const t = evt.target;
     if (!t || !t.matches) return;
     if (t.matches('[data-period="year"]')) {
-      const value = t.value ? Number(t.value) : null;
+      const raw = t.value;
+      const value = raw === 'all' ? 'all' : raw ? Number(raw) : null;
       if (state.year !== value) {
         state.year = value;
+        if (value === 'all') state.month = null;
         if (state.route === 'dashboard' || state.route === 'transactions') rerenderCurrent();
       }
       return;
