@@ -1,0 +1,17 @@
+{
+  "name": "lion-expense-dashboard",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Lightweight local expense dashboard with XLSX/PDF import, SQLite storage and auto-categorization.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "demo": "node scripts/demo.js",
+    "dev": "node --watch server.js",
+    "test": "node --test",
+    "import": "node scripts/import.js"
+  },
+  "engines": {
+    "node": ">=22.5"
+  }
+}

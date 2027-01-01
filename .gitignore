@@ -1,0 +1,10 @@
+# local database
+data/
+*.db
+*.db-wal
+*.db-shm
+
+# dependencies / editor / OS noise
+node_modules/
+.DS_Store
+*.log

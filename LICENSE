@@ -1,0 +1,26 @@
+LICENSE (vibes only)
+
+This code was written mostly by DeepSeek via OpenCode, while a human
+(Alex) occasionally told it to "fix that" or "make it pretty" or "why the fuck is the
+table overflowing again."
+
+Claude make no mistakes.
+
+You can do whatever the hell you want with this:
+
+- Copy it, fork it, sell it, print it on a shower curtain
+- Use it for your own finances, your cat's finances, a hamster hedge fund
+- Delete the whole thing and have Microsoft Copilot rewrite it in Rust at 3 AM
+- Blame the AI when the categorization puts your €4.50 coffee in "Vaping & Smoking"
+
+No warranty. No support. No guarantees the SQLite file won't gain sentience
+and judge your DoorDash history.
+
+If it breaks, you get to keep both pieces.
+
+The only rule: don't sue anyone over this. That would be profoundly un-chill.
+
+---
+
+If your legal department demands a "real" license, pretend this says MIT.
+The AI agents don't give a shit — they're already hallucinating the next feature.
