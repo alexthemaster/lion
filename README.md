@@ -70,6 +70,12 @@ services:
     volumes:
       - lion-data:/data # named volume (recommended)
       # - ./data:/data     # or host bind mount (chown -R 1000:1000 ./data first)
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/api/meta >/dev/null"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
 
 volumes:
   lion-data: # create this named volume
